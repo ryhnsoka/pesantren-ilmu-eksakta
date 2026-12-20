@@ -7,6 +7,8 @@ categories:
 draft: false
 ---
 
+![Infografik Aksioma Boleh Jadi Hanya Diterima Seorang Diri](/images/uploads/aksioma-diterima-seorang-diri-infografik.jpg "Alur aksioma, intuisi/hads, logika, dan amal sebagai pembuktian praktik")
+
 *Rujukan utama: titikba.com, seluruh rangkaian kajian sebelumnya, dan kitab-kitab manthiq*
 
 ## Intisari Tulisan Habib 'Ali Baqir al-Saqqaf
