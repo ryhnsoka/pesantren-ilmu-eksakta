@@ -11,7 +11,7 @@ draft: false
 
 Sabda Rasulullah ﷺ, قُلْ آمَنْتُ بِاللَّهِ ثُمَّ اسْتَقِمْ, sudah tepat secara arsitektur. Kerusakan sering muncul bukan karena teksnya kurang, melainkan karena manusia mengutak-atik dua engsel utamanya. Pola pikir iman sebagai teorema mengganti قُلْ dengan "buktikan dengan silogisme". Pola pikir iman sebagai dogma mengganti ثُمَّ اسْتَقِمْ dengan بِلَا كَيْفَ. Keduanya sama-sama merusak: yang satu menyeret fondasi ke meja bedah pembuktian, yang lain mematikan mesin gerak setelah fondasi berdiri.
 
-## 1. «قُلْ»: Keberanian Memulai, Bukan Menunggu Lengkap
+## 1. قُلْ: Keberanian Memulai, Bukan Menunggu Lengkap
 
 Perintah قُلْ menuntut keberanian memulai dan menghancurkan overthinking. Ia menolak dalih klasik untuk menunda langkah sampai seluruh data, syarat, dan kepastian terkumpul. Pengetahuan manusia memang tidak pernah lengkap, dan ketaklengkapan itu bukan alasan untuk mogok bertindak.
 
@@ -28,7 +28,7 @@ Upaya "membuktikan" Rukun Iman ke-1 membawa tiga konsekuensi merusak bagi akidah
 
 - **Fakta epistemologis yang justru melegakan.** Alhamdulillah, Rukun Iman ke-1 tidak pernah terbukti benar secara deduktif-empiris (dan tidak pula terbukti salah), karena memang posisinya bukan output pembuktian, melainkan fondasi pembuktian bagi pembacaan realitas.
 
-## 3. «ثُمَّ اسْتَقِمْ»: Mesin Kreatif yang Dikawal Logika Kritis
+## 3. ثُمَّ اسْتَقِمْ: Mesin Kreatif yang Dikawal Logika Kritis
 
 Perintah ثُمَّ اسْتَقِمْ menuntut kerja ganda yang tidak boleh putus: pikiran kreatif berlanjut pikiran kritis pada taraf terbaiknya. Jalurnya jelas:
 
@@ -46,7 +46,7 @@ Penelitian tentang kreativitas mendukung mekanisme dua tahap ini. Dalam tes pemi
 
 Di dalam Al-Qur'an, arsitektur kerja ini selaras dengan kepadatan seruan praksisnya: seruan يَا أَيُّهَا الَّذِينَ آمَنُوا hadir sekitar 89 kali, seruan yang paling sering ditujukan kepada orang beriman, disusul آمَنُوا وَعَمِلُوا الصَّالِحَاتِ lebih dari 50 kali. Iman yang sehat tidak berhenti di deklarasi; ia terus memproduksi kemanfaatan nyata.
 
-## 4. Cek Ulang Mata dan Telinga: «بِلَا كَيْفَ» Bukan Teks Aslinya
+## 4. Cek Ulang Mata dan Telinga: بِلَا كَيْفَ Bukan Teks Aslinya
 
 Periksa kembali mata dan telinga: baik hadits آمَنْتُ بِاللَّهِ maupun dua ayat Al-Qur'an yang memuat pola amanu tsumma-staqamu (QS. Fushshilat: 30 dan QS. Al-Ahqaf: 13) berbicara tentang keimanan kepada Allah tanpa merinci hakikat dzat, sifat, atau cara-Nya. Sebaliknya, yang disebut eksplisit adalah ثُمَّ اسْتَقِمْ, bukan بِلَا كَيْفَ.
 Rumus bila kayf sendiri dikenal lewat ucapan yang dinisbatkan kepada Imam Malik tentang istiwa' ("al-istiwa' ma'lum, al-kayf majhul"), jadi ia berbicara tentang sifat Allah, bukan sabda yang melarang semua pertanyaan "bagaimana". Al-Qur'an sendiri justru berkali-kali mengarahkan kayfa kepada ciptaan: أَفَلَا يَنظُرُونَ إِلَى الْإِبِلِ كَيْفَ خُلِقَتْ (QS. Al-Ghasyiyah: 17), فَانظُرُوا كَيْفَ بَدَأَ الْخَلْقَ (QS. Al-'Ankabut: 20). Larangan berlaku bagi Dzat, perintah berlaku bagi ciptaan.
