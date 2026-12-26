@@ -4,7 +4,7 @@ author: Redaksi
 date: 2026-12-26T12:27:50+07:00
 categories:
   - Titik Ba
-draft: true
+draft: false
 ---
 
 ![Infografik Setelah Amantu Billah, Fokuslah pada Tsummastaqim Bukan Bila Kaifa: Iman Sebagai Aksioma Gerak Peradaban vs. Dogma Penjara Pemikiran](/images/uploads/fokus-tsummastaqim-bukan-bila-kaifa.jpg "Setelah Amantu Billah, fokuslah pada Tsummastaqim bukan Bila Kaifa: iman sebagai aksioma gerak peradaban vs. dogma penjara pemikiran.")
