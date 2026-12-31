@@ -3,7 +3,7 @@ title: 'Pembiasaan Tidak Tergesa-gesa (لَا تَعْجَلْ) sebagai Tujuan M
 author: Redaksi
 date: 2026-12-31T15:40:00+07:00
 categories:
-  - Titik Ba
+  - Matematika Titik
 draft: false
 ---
 
