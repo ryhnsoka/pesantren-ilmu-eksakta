@@ -4,7 +4,7 @@ author: Redaksi
 date: 2027-01-01T11:00:00+07:00
 categories:
   - Ayat-Ayat Cerita
-draft: true
+draft: false
 ---
 
 ![Arsip foto bangunan bersejarah Technische Hogeschool (kini Institut Teknologi Bandung) di Jalan Ganesha 10, Bandung](/images/uploads/resonansi-personal-roso-qs-105-kampus-gajah.jpg "Bangunan bersejarah Technische Hogeschool (kini Institut Teknologi Bandung) di Jalan Ganesha 10, Bandung. (Foto: Dr. W.G.N. van der Sleen, Tropenmuseum / Wikimedia Commons, CC BY-SA 3.0)")
