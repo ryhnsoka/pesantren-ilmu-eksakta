@@ -1,0 +1,106 @@
+name: TitikBa Telegram Article Worker
+
+on:
+  repository_dispatch:
+    types: [titikba_job]
+
+concurrency:
+  group: titikba-telegram-worker
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+  statuses: read
+
+jobs:
+  process_job:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Setup pinned Hugo 0.148.1
+        uses: peaceiris/actions-hugo@v3
+        with:
+          hugo-version: "0.148.1"
+          extended: true
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install minimal worker dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r .github/scripts/titikba/requirements.txt
+
+      - name: Configure Git bot identity
+        run: |
+          git config user.name "TitikBa Publisher Bot"
+          git config user.email "titikba-bot@users.noreply.github.com"
+
+      - name: Execute TitikBa editorial job
+        env:
+          CLIENT_PAYLOAD: ${{ toJson(github.event.client_payload) }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          GITHUB_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          python .github/scripts/titikba/run_job.py \
+            --repo . \
+            --payload-env CLIENT_PAYLOAD \
+            --notified-flag /tmp/titikba_error_notified.flag
+
+      - name: Verify tracked public/ remains untouched
+        if: always()
+        run: |
+          if git status --porcelain -- public | grep -q .; then
+            echo "ERROR: tracked public/ directory was modified!"
+            git status --short -- public
+            exit 1
+          fi
+
+      - name: Fallback Telegram error notification
+        if: failure()
+        env:
+          CLIENT_PAYLOAD: ${{ toJson(github.event.client_payload) }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          GITHUB_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -f /tmp/titikba_error_notified.flag ]; then
+            echo "Error already reported to Telegram by run_job.py."
+            exit 0
+          fi
+          python - <<'PY'
+          import json, os, subprocess, sys
+          raw = os.environ.get("CLIENT_PAYLOAD", "")
+          try:
+              data = json.loads(raw) if raw else {}
+          except Exception:
+              data = {}
+          chat_id = str(data.get("chat_id") or "").strip()
+          action = str(data.get("action") or "titikba_job").strip()
+          if not chat_id:
+              sys.exit(0)
+          subprocess.run(
+              [
+                  sys.executable,
+                  ".github/scripts/titikba/notify_telegram.py",
+                  "--error",
+                  "--chat-id", chat_id,
+                  "--action", action,
+                  "--message", "Workflow gagal pada tahap persiapan/eksekusi. Cek log GitHub Actions.",
+                  "--run-url", os.environ.get("GITHUB_RUN_URL", ""),
+              ],
+              check=False,
+          )
+          PY

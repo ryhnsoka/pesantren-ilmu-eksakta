@@ -1,0 +1,22 @@
+{
+  "repo_slug": "ryhnsoka/pesantren-ilmu-eksakta",
+  "production_branch": "main",
+  "site_url": "https://titikba.com",
+  "netlify_site_id": "aab60286-f764-47a0-ba97-e27840c60d99",
+  "netlify_status_context": "netlify/pesantren-ilmu-eksakta/deploy-preview",
+  "content_dir": "content/artikel",
+  "media_dir": "static/images/uploads",
+  "public_media_prefix": "/images/uploads",
+  "article_index_path": "/artikel/index.json",
+  "cms_config_path": "static/admin/config.yml",
+  "allowed_categories": [
+    "Titik Ba",
+    "Ayat-Ayat Cerita",
+    "Matematika Detik",
+    "Matematika Titik",
+    "Bimbel",
+    "Kamp Santri"
+  ],
+  "timezone_offset": "+07:00",
+  "pinned_hugo_version": "0.148.1"
+}
