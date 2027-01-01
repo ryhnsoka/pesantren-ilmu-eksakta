@@ -5,7 +5,7 @@ date: 2027-01-01T13:56:08+07:00
 categories:
   - "Ayat-Ayat Cerita"
 image: "/images/uploads/resonansi-personal-roso-ayat-ayat-cerita-qs-106.jpg"
-draft: true
+draft: false
 ---
 
 ![Resonansi Personal QS.106](/images/uploads/resonansi-personal-roso-ayat-ayat-cerita-qs-106.jpg "Ilustrasi Resonansi Personal QS.106")
