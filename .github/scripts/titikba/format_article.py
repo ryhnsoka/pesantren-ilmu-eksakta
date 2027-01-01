@@ -43,8 +43,10 @@ ATURAN KERAS (WAJIB DIPATUHI):
    - "title": string judul artikel yang akurat dan menarik sesuai naskah
    - "slug": string slug URL ringkas lowercase ASCII dengan tanda hubung (tanpa tanggal)
    - "body_markdown": string isi artikel Markdown (TANPA front matter `---`, TANPA judul `#` duplikat di baris pertama)
-   - "wikimedia_query": string kata kunci pencarian bahasa Inggris yang relevan untuk Wikimedia Commons (atau "" jika tidak butuh gambar)
-   - "image_alt": string teks alt bahasa Indonesia yang deskriptif untuk gambar utama (atau "")
+   - "wikimedia_queries": array berisi 2-3 kata kunci pencarian foto bahasa Inggris yang konkret & visual untuk Wikimedia Commons dari spesifik ke umum (mis. ["Tegal Central Java mosque", "Java sunset road landscape", "Islamic calligraphy book"] — hindari istilah abstrak; isi [] jika tidak butuh gambar)
+   - "wikimedia_query": string kata kunci utama dari wikimedia_queries (atau "" jika tidak butuh gambar)
+   - "image_alt": string teks alt bahasa Indonesia yang ringkas & deskriptif (4-10 kata, atau "")
+   - "image_caption": string caption foto editorial bahasa Indonesia 1 kalimat yang alami dan nyambung dengan suasana artikel, JANGAN sekadar mengulang judul artikel (atau "")
    - "summary": string ringkasan 1-2 kalimat bahasa Indonesia untuk deskripsi PR dan notifikasi Telegram
    - "editorial_notes": array string berisi catatan ketidakjelasan/hal yang perlu dicek admin (kosong [] jika tidak ada)
 """
@@ -262,15 +264,98 @@ def format_new_article(
     if not isinstance(notes, list):
         notes = []
 
+    wm_queries = _extract_wikimedia_queries(data)
     return {
         "title": title,
         "slug": slug,
         "body_markdown": body_md,
-        "wikimedia_query": str(data.get("wikimedia_query") or "").strip(),
+        "wikimedia_query": wm_queries[0] if wm_queries else "",
+        "wikimedia_queries": wm_queries,
         "image_alt": str(data.get("image_alt") or title).strip(),
+        "image_caption": str(data.get("image_caption") or "").strip(),
         "summary": str(data.get("summary") or "").strip(),
         "editorial_notes": [str(n).strip() for n in notes if str(n).strip()],
     }
+
+
+def _extract_wikimedia_queries(data: dict[str, Any]) -> list[str]:
+    """Extract up to 3 unique, non-empty Wikimedia search queries from model JSON."""
+    raw_list = data.get("wikimedia_queries")
+    queries: list[str] = []
+    seen: set[str] = set()
+    if isinstance(raw_list, list):
+        for item in raw_list:
+            q = str(item or "").strip()
+            if q and q.lower() not in seen:
+                seen.add(q.lower())
+                queries.append(q)
+    primary = str(data.get("wikimedia_query") or "").strip()
+    if primary and primary.lower() not in seen:
+        queries.insert(0, primary)
+    return queries[:3]
+
+
+def select_best_wikimedia_image(
+    *,
+    article_title: str,
+    article_summary: str,
+    candidates: list[dict[str, Any]],
+    revision_notes: str = "",
+    api_key: str | None = None,
+    model: str | None = None,
+) -> dict[str, Any]:
+    """Ask Gemini to pick the best editorial photo candidate and craft a natural Indonesian caption."""
+    if not candidates:
+        return {"selected_index": -1, "alt": "", "caption": "", "reason": "Tidak ada kandidat."}
+
+    lines = []
+    for idx, rec in enumerate(candidates):
+        title_clean = str(rec.get("title") or "").removeprefix("File:").strip()
+        desc = str(rec.get("description") or "").strip() or "(tanpa deskripsi)"
+        w = rec.get("orig_width") or rec.get("width") or "?"
+        h = rec.get("orig_height") or rec.get("height") or "?"
+        lines.append(
+            f"[{idx}] File: {title_clean} | Dimensi: {w}x{h} | Deskripsi asli: {desc}"
+        )
+
+    selector_system = (
+        "Kamu adalah editor foto majalah sastra & edukasi untuk situs titikba.com. "
+        "Tugasmu memilih SATU foto paling relevan, estetik, dan layak terbit dari daftar kandidat Wikimedia Commons, "
+        "lalu menulis teks alt dan caption bahasa Indonesia yang alami.\n"
+        "ATURAN:\n"
+        "1. Pilih foto fotografi asli yang nyambung dengan suasana/topik artikel (hindari peta, logo, scan dokumen, atau foto tidak relevan).\n"
+        "2. Jika TIDAK ADA satu pun kandidat yang relevan, kembalikan selected_index = -1.\n"
+        "3. Tulis 'caption' 1 kalimat bahasa Indonesia yang mengalir, hangat, dan mendeskripsikan isi foto dalam konteks artikel (8-18 kata). "
+        "DILARANG sekadar menyalin judul artikel, DILARANG menulis nama file/kamera/EXIF, dan DILARANG menambahkan sumber/lisensi karena akan ditambahkan otomatis.\n"
+        "4. Tulis 'alt' ringkas & deskriptif (4-10 kata bahasa Indonesia) sesuai objek foto.\n"
+        "5. Kembalikan HANYA JSON valid: {\"selected_index\": int, \"alt\": str, \"caption\": str, \"reason\": str}."
+    )
+    user_prompt = (
+        f"Judul artikel: {article_title}\n"
+        f"Ringkasan artikel: {article_summary or article_title}\n"
+        + (f"Permintaan revisi gambar dari admin: {revision_notes}\n" if revision_notes else "")
+        + "\nDaftar kandidat foto Wikimedia Commons:\n"
+        + "\n".join(lines)
+    )
+
+    try:
+        res = call_gemini_json(
+            system_prompt=selector_system,
+            user_prompt=user_prompt,
+            api_key=api_key,
+            model=model,
+        )
+        idx = int(res.get("selected_index", 0))
+        if idx < -1 or idx >= len(candidates):
+            idx = 0
+        return {
+            "selected_index": idx,
+            "alt": str(res.get("alt") or "").strip(),
+            "caption": str(res.get("caption") or "").strip(),
+            "reason": str(res.get("reason") or "").strip(),
+        }
+    except Exception:
+        return {"selected_index": 0, "alt": "", "caption": "", "reason": "Fallback kandidat pertama."}
 
 
 def revise_existing_article(
@@ -290,8 +375,8 @@ def revise_existing_article(
         "yang tidak diminta diubah, dan tetap patuhi semua aturan kesetiaan sumber.\n"
         "ATURAN GAMBAR SAAT REVISI:\n"
         "- JANGAN menghapus baris gambar Markdown `![...](/images/uploads/...)` yang sudah ada kecuali admin secara eksplisit meminta menghapus gambar.\n"
-        "- Jika admin meminta mengganti/mencari/menambah foto atau gambar baru (tanpa melampirkan file), isi `wikimedia_query` dengan kata kunci pencarian bahasa Inggris yang spesifik & relevan untuk Wikimedia Commons, dan isi `image_alt` dalam bahasa Indonesia.\n"
-        "- Jika admin TIDAK meminta mengubah gambar, biarkan `wikimedia_query` string kosong `\"\"`.\n\n"
+        "- Jika admin meminta mengganti/mencari/menambah foto atau gambar baru (tanpa melampirkan file), isi `wikimedia_queries` dengan 2-3 kata kunci pencarian foto bahasa Inggris yang konkret & visual dari spesifik ke umum untuk Wikimedia Commons, serta isi `image_alt` dan `image_caption` bahasa Indonesia.\n"
+        "- Jika admin TIDAK meminta mengubah gambar, biarkan `wikimedia_queries` array kosong `[]` dan `wikimedia_query` string kosong `\"\"`.\n\n"
         f"<JUDUL_SAAT_INI>{existing_title}</JUDUL_SAAT_INI>\n\n"
         f"<ISI_ARTIKEL_SAAT_INI>\n{existing_body.strip()}\n</ISI_ARTIKEL_SAAT_INI>\n\n"
         f"<CATATAN_REVISI_ADMIN>\n{revision_notes.strip()}\n</CATATAN_REVISI_ADMIN>"
@@ -312,11 +397,14 @@ def revise_existing_article(
     if not isinstance(notes, list):
         notes = []
 
+    wm_queries = _extract_wikimedia_queries(data)
     return {
         "title": title,
         "body_markdown": body_md,
-        "wikimedia_query": str(data.get("wikimedia_query") or "").strip(),
+        "wikimedia_query": wm_queries[0] if wm_queries else "",
+        "wikimedia_queries": wm_queries,
         "image_alt": str(data.get("image_alt") or title).strip(),
+        "image_caption": str(data.get("image_caption") or "").strip(),
         "summary": str(data.get("summary") or "Revisi diterapkan sesuai catatan admin.").strip(),
         "editorial_notes": [str(n).strip() for n in notes if str(n).strip()],
     }

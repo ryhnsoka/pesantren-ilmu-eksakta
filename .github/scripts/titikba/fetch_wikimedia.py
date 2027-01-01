@@ -16,7 +16,11 @@ from typing import Any
 
 COMMONS_API_URL = "https://commons.wikimedia.org/w/api.php"
 USER_AGENT = "TitikBaHugoPipeline/1.0 (https://titikba.com)"
-ALLOWED_MIMES = {"image/jpeg", "image/png", "image/webp", "image/svg+xml"}
+ALLOWED_MIMES = {"image/jpeg", "image/png", "image/webp"}
+NON_PHOTO_TITLE_RE = re.compile(
+    r"\b(map|peta|logo|coat[ _]of[ _]arms|emblem|seal|flag|bendera|icon|diagram|chart|graph|scan|djvu|pdf|page[ _]?\d+|signature|stamp|locator|outline|vector|symbol|badge|banner|screenshot)\b",
+    re.IGNORECASE,
+)
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 DEFAULT_PRESET_PATH = SCRIPT_DIR / "preset_titikba.json"
@@ -100,30 +104,50 @@ def parse_page_image_record(page: dict[str, Any]) -> dict[str, Any] | None:
     if not is_free_license(license_short):
         return None
     artist = strip_html((meta.get("Artist") or {}).get("value", ""))
+    description = strip_html((meta.get("ImageDescription") or {}).get("value", ""))[:300]
     attribution_required = strip_html(
         (meta.get("AttributionRequired") or {}).get("value", "")
     )
     download_url = info.get("thumburl") or info.get("url") or ""
     if not download_url:
         return None
+    orig_width = int(info.get("width") or 0)
+    orig_height = int(info.get("height") or 0)
     return {
         "title": page.get("title", ""),
         "mime": mime,
-        "width": info.get("thumbwidth") or info.get("width"),
-        "height": info.get("thumbheight") or info.get("height"),
+        "width": info.get("thumbwidth") or orig_width,
+        "height": info.get("thumbheight") or orig_height,
+        "orig_width": orig_width,
+        "orig_height": orig_height,
         "license": license_short,
         "artist": artist or "Unknown",
+        "description": description,
         "attribution_required": attribution_required,
         "download_url": download_url,
         "description_url": info.get("descriptionurl", ""),
     }
 
 
+def is_editorial_photo_candidate(rec: dict[str, Any]) -> bool:
+    """Filter out maps, logos, scans, icons, and tiny/skinny non-editorial files."""
+    title = str(rec.get("title") or "")
+    if NON_PHOTO_TITLE_RE.search(title):
+        return False
+    w = int(rec.get("orig_width") or rec.get("width") or 0)
+    h = int(rec.get("orig_height") or rec.get("height") or 0)
+    if w > 0 and w < 600:
+        return False
+    if w > 0 and h > 0 and (w / h) < 0.75:
+        return False
+    return True
+
+
 def search_wikimedia_images(
-    query: str, limit: int = 5, width: int = 1200
+    query: str, limit: int = 5, width: int = 1200, *, editorial_only: bool = True
 ) -> list[dict[str, Any]]:
-    """Search Wikimedia Commons for verified free-licensed images."""
-    gsrlimit = min(max(limit * 3, 10), 30)
+    """Search Wikimedia Commons for verified free-licensed editorial photos."""
+    gsrlimit = min(max(limit * 4, 15), 40)
     payload = commons_api_get(
         {
             "action": "query",
@@ -138,15 +162,51 @@ def search_wikimedia_images(
         }
     )
     pages = (payload.get("query") or {}).get("pages") or {}
-    results: list[dict[str, Any]] = []
+    landscape: list[dict[str, Any]] = []
+    other: list[dict[str, Any]] = []
     ordered_pages = sorted(pages.values(), key=lambda p: p.get("index", 9999))
     for page in ordered_pages:
         rec = parse_page_image_record(page)
-        if rec:
-            results.append(rec)
-        if len(results) >= limit:
-            break
-    return results
+        if not rec:
+            continue
+        if editorial_only and not is_editorial_photo_candidate(rec):
+            continue
+        w = int(rec.get("orig_width") or rec.get("width") or 0)
+        h = int(rec.get("orig_height") or rec.get("height") or 0)
+        if w >= h:
+            landscape.append(rec)
+        else:
+            other.append(rec)
+    return (landscape + other)[:limit]
+
+
+def search_wikimedia_multi(
+    queries: list[str],
+    *,
+    limit: int = 8,
+    width: int = 1200,
+    exclude_titles: set[str] | None = None,
+) -> list[dict[str, Any]]:
+    """Aggregate deduplicated editorial photo candidates across multiple queries."""
+    seen: set[str] = {t.lower() for t in (exclude_titles or set())}
+    combined: list[dict[str, Any]] = []
+    for raw_q in queries:
+        q = str(raw_q or "").strip()
+        if not q:
+            continue
+        try:
+            hits = search_wikimedia_images(q, limit=limit, width=width, editorial_only=True)
+        except Exception:
+            continue
+        for rec in hits:
+            key = str(rec.get("title") or "").lower()
+            if not key or key in seen:
+                continue
+            seen.add(key)
+            combined.append(rec)
+            if len(combined) >= limit:
+                return combined
+    return combined
 
 
 def download_wikimedia_image(
@@ -227,12 +287,12 @@ def download_wikimedia_image(
     active_preset = preset if preset is not None else load_preset()
     public_prefix = (active_preset.get("public_media_prefix") or "/images/uploads").rstrip("/")
     canonical_title = page.get("title") or normalized_title
-    alt_text = alt or canonical_title.removeprefix("File:")
-    caption_prefix = caption or alt_text
+    alt_text = re.sub(r"[\r\n\]]+", " ", (alt or canonical_title.removeprefix("File:"))).strip()
+    caption_prefix = re.sub(r"[\r\n]+", " ", (caption or alt_text)).replace('"', "'").strip()
     public_path = f"{public_prefix}/{dest.name}"
     markdown = (
         f'![{alt_text}]({public_path} '
-        f'"{caption_prefix} (Sumber: Wikimedia Commons {canonical_title}, {license_short})")'
+        f'"{caption_prefix} (Foto: Wikimedia Commons, {license_short})")'
     )
 
     return {
