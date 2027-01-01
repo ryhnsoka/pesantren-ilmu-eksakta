@@ -8,8 +8,6 @@ image: "/images/uploads/resonansi-personal-roso-ayat-ayat-cerita-qs-106.jpg"
 draft: true
 ---
 
-![Ilustrasi perjalanan panjang dan pulang](/images/uploads/resonansi-personal-roso-ayat-ayat-cerita-qs-106.jpg "Resonansi Personal (Roso) Ayat-Ayat Cerita QS.106 (Sumber: Wikimedia Commons File:Zimbawean travel by car.jpg, CC BY-SA 4.0)")
-
 Pulang!
 
 Tidak ada kata yang lebih indah daripada "pulang". Pernah aku membaca kalimat itu. Entah di mana. Di novel berjudul apa.
