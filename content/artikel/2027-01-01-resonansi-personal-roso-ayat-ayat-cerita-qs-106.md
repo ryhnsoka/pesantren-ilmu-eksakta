@@ -4,8 +4,11 @@ author: "Redaksi"
 date: 2027-01-01T13:56:08+07:00
 categories:
   - "Ayat-Ayat Cerita"
+image: "/images/uploads/resonansi-personal-roso-ayat-ayat-cerita-qs-106.jpg"
 draft: true
 ---
+
+![Resonansi Personal (Roso) Ayat-Ayat Cerita QS.106](/images/uploads/resonansi-personal-roso-ayat-ayat-cerita-qs-106.jpg "Resonansi Personal (Roso) Ayat-Ayat Cerita QS.106")
 
 Pulang!
 
