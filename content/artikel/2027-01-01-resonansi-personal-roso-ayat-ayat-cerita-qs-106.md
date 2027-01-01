@@ -4,9 +4,11 @@ author: "Redaksi"
 date: 2027-01-01T13:38:12+07:00
 categories:
   - "Ayat-Ayat Cerita"
-image: "/images/uploads/resonansi-personal-roso-ayat-ayat-cerita-qs-106.jpg"
+image: "/images/uploads/resonansi-personal-roso-ayat-ayat-cerita-qs-106-rev.jpg"
 draft: true
 ---
+
+![Orang-orang yang sedang melakukan perjalanan mudik atau pulang kampung](/images/uploads/resonansi-personal-roso-ayat-ayat-cerita-qs-106-rev.jpg "Resonansi Personal (Roso) Ayat-Ayat Cerita QS.106 (Sumber: Wikimedia Commons File:Tung Monument.jpg, Public domain)")
 
 Pulang!
 
