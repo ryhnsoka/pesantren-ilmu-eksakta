@@ -8,7 +8,7 @@ image: "/images/uploads/resonansi-personal-roso-ayat-ayat-cerita-qs-106.jpg"
 draft: true
 ---
 
-![Resonansi Personal QS.106](/images/uploads/resonansi-personal-roso-ayat-ayat-cerita-qs-106.jpg "Resonansi Personal QS.106")
+![Resonansi Personal QS.106](/images/uploads/resonansi-personal-roso-ayat-ayat-cerita-qs-106.jpg "Ilustrasi Resonansi Personal QS.106")
 
 Pulang!
 
