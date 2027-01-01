@@ -8,7 +8,7 @@ image: "/images/uploads/resonansi-personal-roso-ayat-ayat-cerita-qs-106-rev.jpg"
 draft: true
 ---
 
-![Orang-orang yang sedang melakukan perjalanan mudik atau pulang kampung](/images/uploads/resonansi-personal-roso-ayat-ayat-cerita-qs-106-rev.jpg "Resonansi Personal (Roso) Ayat-Ayat Cerita QS.106 (Sumber: Wikimedia Commons File:Tung Monument.jpg, Public domain)")
+![Ilustrasi perjalanan panjang dan pulang](/images/uploads/resonansi-personal-roso-ayat-ayat-cerita-qs-106-rev.jpg "Resonansi Personal (Roso) Ayat-Ayat Cerita QS.106")
 
 Pulang!
 
