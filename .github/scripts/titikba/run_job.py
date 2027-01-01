@@ -409,6 +409,8 @@ def _handle_revise_draft(
     new_body = existing_body
     summary = "Gambar artikel diperbarui."
     editorial_notes: list[str] = []
+    wm_query = ""
+    wm_alt = existing_title
 
     if combined_notes:
         revised = revise_existing_article(
@@ -420,6 +422,13 @@ def _handle_revise_draft(
         new_body = revised["body_markdown"]
         summary = revised.get("summary", "")
         editorial_notes = list(revised.get("editorial_notes") or [])
+        wm_query = str(revised.get("wikimedia_query") or "").strip()
+        wm_alt = str(revised.get("image_alt") or new_title).strip()
+
+    remove_image_requested = bool(
+        combined_notes
+        and re.search(r"\b(hapus|hilangkan|tanpa|buang)\s+(semua\s+)?(foto|gambar)\b", combined_notes, re.IGNORECASE)
+    )
 
     if payload["photo_file_id"] and image_public_path:
         hero_image_md = build_image_markdown(
@@ -427,6 +436,57 @@ def _handle_revise_draft(
         )
         new_body = ensure_hero_image_markdown(
             new_body, image_public_path, hero_image_md, replace_leading=True
+        )
+    elif wm_query and not remove_image_requested:
+        media_dir = repo / (preset.get("media_dir") or "static/images/uploads")
+        public_prefix = (preset.get("public_media_prefix") or "/images/uploads").rstrip("/")
+        slug_base = re.sub(r"^\d{4}-\d{2}-\d{2}-", "", article_path.stem)
+        try:
+            hits = search_wikimedia_images(wm_query, limit=3)
+            if hits:
+                chosen = hits[0]
+                ext = ".png" if "png" in chosen["mime"] else ".jpg"
+                dl = download_wikimedia_image(
+                    chosen["title"],
+                    media_dir / f"{slug_base}-rev{ext}",
+                    alt=wm_alt or new_title,
+                    caption=new_title,
+                    preset=preset,
+                    overwrite=True,
+                )
+                actual_ext = image_format_to_ext(dl["format"])
+                saved = Path(dl["saved_path"])
+                if saved.suffix.lower() != actual_ext:
+                    old_public = dl["public_path"]
+                    renamed = saved.with_suffix(actual_ext)
+                    saved.replace(renamed)
+                    dl["saved_path"] = str(renamed)
+                    dl["public_path"] = f"{public_prefix}/{renamed.name}"
+                    dl["markdown"] = dl["markdown"].replace(old_public, dl["public_path"])
+                image_public_path = dl["public_path"]
+                new_body = ensure_hero_image_markdown(
+                    new_body, image_public_path, dl["markdown"], replace_leading=True
+                )
+                editorial_notes.append(
+                    f"Gambar diganti via Wikimedia Commons (`{dl['title']}` — {dl['license']})."
+                )
+            else:
+                editorial_notes.append(
+                    f"Tidak ditemukan gambar Wikimedia baru untuk '{wm_query}'; gambar lama dipertahankan."
+                )
+        except Exception as exc:
+            editorial_notes.append(
+                f"Pencarian gambar Wikimedia saat revisi gagal ({exc}); gambar lama dipertahankan."
+            )
+
+    if remove_image_requested and not payload["photo_file_id"]:
+        image_public_path = ""
+    elif image_public_path:
+        fallback_hero_md = build_image_markdown(
+            image_public_path, alt=wm_alt or new_title, caption=new_title
+        )
+        new_body = ensure_hero_image_markdown(
+            new_body, image_public_path, fallback_hero_md, replace_leading=False
         )
 
     updated_md = render_article_markdown(

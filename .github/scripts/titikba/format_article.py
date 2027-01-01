@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import time
 import unicodedata
 import urllib.error
 import urllib.request
@@ -14,6 +15,8 @@ from typing import Any
 
 DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
 GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
+TRANSIENT_HTTP_CODES = (429, 500, 502, 503, 504)
+GEMINI_RETRY_DELAYS = (5, 12)
 WIB_TZ = timezone(timedelta(hours=7))
 USER_AGENT = "TitikBaTelegramWorker/1.0"
 
@@ -177,16 +180,28 @@ def call_gemini_json(
             "User-Agent": USER_AGENT,
         },
     )
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            body = json.loads(resp.read().decode("utf-8"))
-    except urllib.error.HTTPError as exc:
-        err_detail = exc.read().decode("utf-8", errors="replace")[:400]
-        raise RuntimeError(
-            f"Gemini API gagal (HTTP {exc.code}): {err_detail}"
-        ) from exc
-    except urllib.error.URLError as exc:
-        raise RuntimeError(f"Koneksi Gemini API gagal: {exc.reason}") from exc
+    body: dict[str, Any] | None = None
+    max_attempts = len(GEMINI_RETRY_DELAYS) + 1
+    for attempt in range(max_attempts):
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                body = json.loads(resp.read().decode("utf-8"))
+            break
+        except urllib.error.HTTPError as exc:
+            err_detail = exc.read().decode("utf-8", errors="replace")[:400]
+            if exc.code in TRANSIENT_HTTP_CODES and attempt < len(GEMINI_RETRY_DELAYS):
+                time.sleep(GEMINI_RETRY_DELAYS[attempt])
+                continue
+            raise RuntimeError(
+                f"Gemini API gagal (HTTP {exc.code}): {err_detail}"
+            ) from exc
+        except urllib.error.URLError as exc:
+            if attempt < len(GEMINI_RETRY_DELAYS):
+                time.sleep(GEMINI_RETRY_DELAYS[attempt])
+                continue
+            raise RuntimeError(f"Koneksi Gemini API gagal: {exc.reason}") from exc
+    if body is None:
+        raise RuntimeError("Gemini API tidak mengembalikan respons setelah percobaan ulang.")
 
     candidates = body.get("candidates") or []
     if not candidates:
@@ -272,7 +287,11 @@ def revise_existing_article(
 
     user_prompt = (
         "Terapkan HANYA revisi yang diminta admin pada artikel berikut tanpa menghapus bagian lain "
-        "yang tidak diminta diubah, dan tetap patuhi semua aturan kesetiaan sumber.\n\n"
+        "yang tidak diminta diubah, dan tetap patuhi semua aturan kesetiaan sumber.\n"
+        "ATURAN GAMBAR SAAT REVISI:\n"
+        "- JANGAN menghapus baris gambar Markdown `![...](/images/uploads/...)` yang sudah ada kecuali admin secara eksplisit meminta menghapus gambar.\n"
+        "- Jika admin meminta mengganti/mencari/menambah foto atau gambar baru (tanpa melampirkan file), isi `wikimedia_query` dengan kata kunci pencarian bahasa Inggris yang spesifik & relevan untuk Wikimedia Commons, dan isi `image_alt` dalam bahasa Indonesia.\n"
+        "- Jika admin TIDAK meminta mengubah gambar, biarkan `wikimedia_query` string kosong `\"\"`.\n\n"
         f"<JUDUL_SAAT_INI>{existing_title}</JUDUL_SAAT_INI>\n\n"
         f"<ISI_ARTIKEL_SAAT_INI>\n{existing_body.strip()}\n</ISI_ARTIKEL_SAAT_INI>\n\n"
         f"<CATATAN_REVISI_ADMIN>\n{revision_notes.strip()}\n</CATATAN_REVISI_ADMIN>"
@@ -296,6 +315,8 @@ def revise_existing_article(
     return {
         "title": title,
         "body_markdown": body_md,
+        "wikimedia_query": str(data.get("wikimedia_query") or "").strip(),
+        "image_alt": str(data.get("image_alt") or title).strip(),
         "summary": str(data.get("summary") or "Revisi diterapkan sesuai catatan admin.").strip(),
         "editorial_notes": [str(n).strip() for n in notes if str(n).strip()],
     }
