@@ -306,6 +306,17 @@ def set_front_matter_draft(article_path: Path, draft_value: bool) -> bool:
     return True
 
 
+def _branch_exists_local_or_remote(git: str, repo: Path, branch_name: str) -> bool:
+    for ref in (f"refs/heads/{branch_name}", f"refs/remotes/origin/{branch_name}"):
+        res = run_cmd(
+            [git, "-C", str(repo), "show-ref", "--verify", ref],
+            check=False,
+        )
+        if res.returncode == 0:
+            return True
+    return False
+
+
 def _ensure_feature_branch(
     git: str, repo: Path, prod_branch: str, target_branch: str
 ) -> str:
@@ -314,15 +325,16 @@ def _ensure_feature_branch(
     ).stdout.strip()
     if cur != prod_branch:
         return cur
-    exists = run_cmd(
-        [git, "-C", str(repo), "show-ref", "--verify", f"refs/heads/{target_branch}"],
-        check=False,
-    )
-    if exists.returncode == 0:
-        run_cmd([git, "-C", str(repo), "checkout", target_branch])
-    else:
-        run_cmd([git, "-C", str(repo), "checkout", "-b", target_branch])
-    return target_branch
+    candidate = target_branch
+    suffix = 2
+    while _branch_exists_local_or_remote(git, repo, candidate):
+        candidate = f"{target_branch}-{suffix}"
+        suffix += 1
+        if suffix > 50:
+            candidate = f"{target_branch}-{int(time.time())}"
+            break
+    run_cmd([git, "-C", str(repo), "checkout", "-b", candidate])
+    return candidate
 
 
 def _stage_and_commit(

@@ -31,7 +31,7 @@ def _validate_keyboard(reply_markup: dict[str, Any]) -> dict[str, Any]:
 
 
 def build_gate1_keyboard(pr_number: int) -> dict[str, Any]:
-    """Gate 1 (Draft Preview): Approve Draft, Revise, or Cancel."""
+    """Gate 1 (Draft Preview): Approve Draft, Revise, Edit Caption, or Cancel."""
     pr = int(pr_number)
     if pr <= 0:
         raise ValueError("pr_number harus bilangan bulat positif.")
@@ -41,15 +41,16 @@ def build_gate1_keyboard(pr_number: int) -> dict[str, Any]:
                 [{"text": "✅ Setujui Draft", "callback_data": f"fin:{pr}"}],
                 [
                     {"text": "✏️ Revisi", "callback_data": f"rev:{pr}"},
-                    {"text": "❌ Batalkan", "callback_data": f"can:{pr}"},
+                    {"text": "📝 Edit Caption", "callback_data": f"cap:{pr}"},
                 ],
+                [{"text": "❌ Batalkan", "callback_data": f"can:{pr}"}],
             ]
         }
     )
 
 
 def build_gate2_keyboard(pr_number: int) -> dict[str, Any]:
-    """Gate 2 (Final Preview, draft: false): Publish to titikba.com, Revise, or Cancel."""
+    """Gate 2 (Final Preview, draft: false): Publish, Revise, Edit Caption, or Cancel."""
     pr = int(pr_number)
     if pr <= 0:
         raise ValueError("pr_number harus bilangan bulat positif.")
@@ -59,8 +60,9 @@ def build_gate2_keyboard(pr_number: int) -> dict[str, Any]:
                 [{"text": "🚀 Terbitkan ke titikba.com", "callback_data": f"pub:{pr}"}],
                 [
                     {"text": "✏️ Revisi", "callback_data": f"rev:{pr}"},
-                    {"text": "❌ Batalkan", "callback_data": f"can:{pr}"},
+                    {"text": "📝 Edit Caption", "callback_data": f"cap:{pr}"},
                 ],
+                [{"text": "❌ Batalkan", "callback_data": f"can:{pr}"}],
             ]
         }
     )

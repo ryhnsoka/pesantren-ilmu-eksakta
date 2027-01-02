@@ -56,6 +56,7 @@ from validate_article import DEFAULT_PRESET_PATH, parse_front_matter  # noqa: E4
 VALID_ACTIONS = {
     "create_draft",
     "revise_draft",
+    "edit_caption",
     "finalize_pr",
     "publish_pr",
     "cancel_pr",
@@ -93,6 +94,7 @@ def parse_and_validate_payload(raw: dict[str, Any]) -> dict[str, Any]:
         "mode": str(raw.get("mode") or "draft-preview").strip() or "draft-preview",
         "date": str(raw.get("date") or "").strip(),
         "revision_notes": str(raw.get("revision_notes") or "").strip(),
+        "caption_text": str(raw.get("caption_text") or "").strip(),
     }
 
     if raw.get("pr_number") is not None and str(raw.get("pr_number")).strip() != "":
@@ -118,7 +120,7 @@ def parse_and_validate_payload(raw: dict[str, Any]) -> dict[str, Any]:
         if payload["mode"] not in VALID_MODES:
             raise ValueError(f"mode tidak valid: {payload['mode']!r}")
 
-    if action in {"revise_draft", "finalize_pr", "publish_pr", "cancel_pr"}:
+    if action in {"revise_draft", "edit_caption", "finalize_pr", "publish_pr", "cancel_pr"}:
         if not payload["pr_number"]:
             raise ValueError(f"Aksi '{action}' memerlukan 'pr_number' yang valid.")
 
@@ -131,6 +133,10 @@ def parse_and_validate_payload(raw: dict[str, Any]) -> dict[str, Any]:
             raise ValueError(
                 "revise_draft memerlukan 'revision_notes', 'doc_file_id', atau 'photo_file_id'."
             )
+
+    if action == "edit_caption":
+        if not payload["caption_text"]:
+            raise ValueError("edit_caption memerlukan 'caption_text'.")
 
     return payload
 
@@ -579,6 +585,112 @@ def _handle_revise_draft(
     return result
 
 
+ANY_IMAGE_MD_RE = re.compile(
+    r'!\[(?P<alt>[^\]]*)\]\((?P<url>[^)\s]+)(?:\s+"[^"]*")?\)'
+)
+
+
+def update_first_image_caption(
+    body_markdown: str, new_caption: str, fallback_image_path: str = "", fallback_alt: str = ""
+) -> str:
+    """Update only the caption of the first Markdown image verbatim without invoking AI."""
+    raw_cap = str(new_caption or "").strip()
+    clear_caption = raw_cap == "-"
+    safe_cap = "" if clear_caption else re.sub(r"[\r\n]+", " ", raw_cap).replace('"', "'").strip()
+
+    match = ANY_IMAGE_MD_RE.search(body_markdown)
+    if match:
+        alt = match.group("alt").strip() or fallback_alt or "Ilustrasi artikel"
+        url = match.group("url").strip()
+        replacement = f'![{alt}]({url} "{safe_cap}")' if safe_cap else f"![{alt}]({url})"
+        return body_markdown[:match.start()] + replacement + body_markdown[match.end():]
+
+    if fallback_image_path:
+        hero = build_image_markdown(fallback_image_path, alt=fallback_alt or "Ilustrasi artikel", caption=safe_cap)
+        return ensure_hero_image_markdown(body_markdown, fallback_image_path, hero, replace_leading=False)
+
+    raise RuntimeError("Artikel pada PR ini belum memiliki gambar untuk diubah caption-nya.")
+
+
+def _handle_edit_caption(
+    repo: Path, payload: dict[str, Any], preset: dict[str, Any], timeout: int
+) -> dict[str, Any]:
+    pr_number = int(payload["pr_number"])
+    pr_info = find_pr_article(
+        preset["repo_slug"],
+        pr_number,
+        content_dir=preset.get("content_dir", "content/artikel"),
+    )
+    checkout_pr_branch(repo, pr_info["branch"])
+
+    article_path = (repo / pr_info["article_relpath"]).resolve()
+    raw_existing = article_path.read_text(encoding="utf-8")
+    meta, existing_body = parse_front_matter(raw_existing)
+
+    existing_title = str(meta.get("title") or article_path.stem)
+    existing_author = str(meta.get("author") or "Redaksi")
+    existing_date = str(meta.get("date") or normalize_wib_date())
+    existing_cats = list(meta.get("categories") or [])
+    existing_draft = bool(meta.get("draft", True))
+    image_public_path = str(meta.get("image") or "").strip()
+
+    new_body = update_first_image_caption(
+        existing_body,
+        payload["caption_text"],
+        fallback_image_path=image_public_path,
+        fallback_alt=existing_title,
+    )
+
+    updated_md = render_article_markdown(
+        title=existing_title,
+        author=existing_author,
+        date_iso=existing_date,
+        categories=existing_cats,
+        draft=existing_draft,
+        body_markdown=new_body,
+        image_path=image_public_path,
+    )
+    article_path.write_text(updated_md, encoding="utf-8")
+
+    result = revise_pr(
+        repo,
+        article_path,
+        preset,
+        pr_number=pr_number,
+        pr_url=pr_info["url"],
+        allow_push=True,
+        timeout=timeout,
+    )
+
+    cap_summary = (
+        "Caption gambar dikosongkan."
+        if payload["caption_text"].strip() == "-"
+        else f"Caption gambar diperbarui: {payload['caption_text'].strip()}"
+    )
+    if result.get("draft", True):
+        notify_gate1_ready(
+            chat_id=payload["chat_id"],
+            pr_number=pr_number,
+            pr_url=pr_info["url"],
+            preview_url=result["preview_url"],
+            title=result["title"],
+            validation=result.get("validation"),
+            summary=cap_summary,
+            is_revision=True,
+        )
+    else:
+        notify_gate2_ready(
+            chat_id=payload["chat_id"],
+            pr_number=pr_number,
+            pr_url=pr_info["url"],
+            preview_url=result["preview_url"],
+            title=result["title"],
+            validation=result.get("validation"),
+            is_revision=True,
+        )
+    return result
+
+
 def _handle_finalize_pr(
     repo: Path, payload: dict[str, Any], preset: dict[str, Any], timeout: int
 ) -> dict[str, Any]:
@@ -678,6 +790,8 @@ def execute_job(
         return _handle_create_draft(repo, payload, preset, timeout)
     if action == "revise_draft":
         return _handle_revise_draft(repo, payload, preset, timeout)
+    if action == "edit_caption":
+        return _handle_edit_caption(repo, payload, preset, timeout)
     if action == "finalize_pr":
         return _handle_finalize_pr(repo, payload, preset, timeout)
     if action == "publish_pr":
